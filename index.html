@@ -10,7 +10,6 @@ body{font-family:Arial,sans-serif;background:#f4f7f6;color:#333;margin:0;padding
 h1{color:#2c3e50;font-size:24px}h3{margin-top:25px;color:#2c3e50}
 input,button{padding:10px;border:1px solid #ccc;border-radius:6px;font-size:16px;box-sizing:border-box}
 
-/* Botões modernos, com ícones e animações fluidas */
 button{
   background: linear-gradient(135deg, #3498db, #2980b9);
   color:#fff;border:none;cursor:pointer;font-weight:bold;margin-top:10px;padding:12px 20px;
@@ -26,27 +25,23 @@ button:disabled{background:#bdc3c7;cursor:not-allowed;transform:none;box-shadow:
 #btnAuth:not(:disabled){background: linear-gradient(135deg, #27ae60, #219653); box-shadow: 0 4px 6px rgba(39, 174, 96, 0.2);}
 #btnAuth:not(:disabled):hover{box-shadow: 0 8px 15px rgba(39, 174, 96, 0.4);}
 
-/* Tabela com colunas flexíveis e adaptação automática */
 table{width:100%;border-collapse:collapse;margin-top:10px;table-layout: auto;}
 th,td{border:1px solid #ddd;padding:12px;text-align:left;word-break: normal;}
 th{background:#2c3e50;color:#fff}
 td input[type=number]{width:120px}
 
-/* Larguras mínimas e estritas para colunas compactas */
 .col-mini {
   width: 1%;
   white-space: nowrap;
   text-align: center;
 }
 
-/* Colunas de valores numéricos ajustadas para não quebrar linha */
 .col-num {
   white-space: nowrap;
-  color: #1b4f72; /* Azul escuro nos valores */
+  color: #1b4f72;
   font-weight: 500;
 }
 
-/* Datas em azul escuro */
 .col-dias {
   color: #1b4f72;
   font-weight: 500;
@@ -59,7 +54,6 @@ td input[type=number]{width:120px}
 .chk{display:block;margin:6px 0}
 .text-center{text-align:center}
 
-/* Botão do WhatsApp animado no final (sem texto pré-definido) */
 .btn-zap-final{
   background: linear-gradient(135deg, #25d366, #20ba5a);
   color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-size:16px;font-weight:bold;display:inline-block;
@@ -96,8 +90,6 @@ td input[type=number]{width:120px}
 </div>
 </div>
 
-<script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
-<script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
 <script>
 const CLIENT_ID='846101014697-0nrq60gv7sgelmgtslncq3a0cds0osff.apps.googleusercontent.com';
 const API_KEY='AIzaSyArLsqmBTkGynvYwAbb5diFFt7eSXDvGSs';
@@ -115,11 +107,15 @@ function falha(e){
   if(st===401||st===403){LS.set('edm_token',null);erro('Sua conexão com o Google expirou. Recarregue a página e clique em "Reconectar".')}
   else erro('Erro: '+((e&&e.result&&e.result.error&&e.result.error.message)||(e&&e.message)||'desconhecido'));
 }
-function gapiLoaded(){gapi.load('client',async()=>{
-  try{await gapi.client.init({apiKey:API_KEY,discoveryDocs:['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest']});gapiOk=true;pronto()}
-  catch(e){erro('Erro ao iniciar a API do Google. Confira a API Key e se a Google Calendar API está ativada.')}
-})}
+function gapiLoaded(){
+  if(gapiOk)return;
+  gapi.load('client',async()=>{
+    try{await gapi.client.init({apiKey:API_KEY,discoveryDocs:['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest']});gapiOk=true;pronto()}
+    catch(e){erro('Erro ao iniciar a API do Google. Confira a API Key e se a Google Calendar API está ativada.')}
+  });
+}
 function gisLoaded(){
+  if(gisOk)return;
   try{tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:onToken,
     error_callback:e=>erro('Erro no login ('+(e.type||'desconhecido')+'). Confira a origem autorizada no Google Cloud.')});
     gisOk=true;pronto()}
@@ -155,6 +151,20 @@ async function conectado(){
   }catch(e){falha(e)}
 }
 
+// Garante inicialização mesmo se o cache do navegador carregar os scripts antes do onload
+let tentativas=0;
+const chkGoogle=setInterval(()=>{
+  tentativas++;
+  if(!gapiOk && window.gapi && window.gapi.load) gapiLoaded();
+  if(!gisOk && window.google && window.google.accounts && window.google.accounts.oauth2) gisLoaded();
+  if(gapiOk && gisOk){
+    clearInterval(chkGoogle);
+  }else if(tentativas>60){
+    clearInterval(chkGoogle);
+    erro('O navegador não conseguiu baixar os arquivos do Google (<b>apis.google.com</b> ou <b>accounts.google.com</b>). Verifique se o Pi-hole ou algum bloqueador de anúncios está bloqueando esses endereços.');
+  }
+},150);
+
 $('btnBuscar').onclick=async()=>{
   const mes=$('mes').value,ags=[...document.querySelectorAll('.ag:checked')].map(x=>x.value);
   if(!mes){alert('Escolha o mês.');return}
@@ -185,44 +195,4 @@ $('btnBuscar').onclick=async()=>{
     }
   }catch(e){falha(e);$('lista').innerHTML='';return}
   dados=Object.keys(mapa).map(k=>({k:k,nome:mapa[k].nome,n:mapa[k].n,dias:mapa[k].dias.sort((x,y)=>x-y)})).sort((x,y)=>x.nome.localeCompare(y.nome));
-  if(!dados.length){$('lista').innerHTML='<div class="erro-box">Nenhum evento encontrado nesse mês.</div>';return}
-  
-  const vals=LS.get('edm_vals',{}),off=LS.get('edm_off',{});
-
-  let htmlTable='<h3>2. Desmarque o que não é criança e coloque o valor da sessão</h3>'+
-    '<table><thead><tr><th class="col-mini">Incluir</th><th>Nome no evento</th><th class="col-mini">Sessões</th><th>Valor (R$)</th></tr></thead><tbody>';
-  
-  dados.forEach((d,i)=>{
-    const incChecked=off[d.k]?'':'checked';
-    const valStr=vals[d.k]!==undefined?vals[d.k]:'';
-    htmlTable+='<tr>'+
-      '<td class="col-mini text-center"><input type="checkbox" class="inc" data-i="'+i+'" '+incChecked+'></td>'+
-      '<td>'+esc(d.nome)+'</td>'+
-      '<td class="col-mini text-center">'+d.n+'</td>'+
-      '<td><input type="number" step="0.01" min="0" class="val" data-i="'+i+'" value="'+valStr+'"></td>'+
-    '</tr>';
-  });
-
-  htmlTable+='</tbody></table><button id="btnCalc">📊 Calcular total do mês</button>';
-  $('lista').innerHTML=htmlTable;
-  $('btnCalc').onclick=calcular;
-};
-
-function calcular(){
-  const mes=$('mes').value;
-  const vals=LS.get('edm_vals',{}),off=LS.get('edm_off',{}),linhas=[];let tot=0;
-  const cobrados=LS.get('edm_cobrados_'+mes,{});
-
-  dados.forEach((d,i)=>{
-    const inc=document.querySelector('.inc[data-i="'+i+'"]').checked;
-    const v=parseFloat(document.querySelector('.val[data-i="'+i+'"]').value)||0;
-    off[d.k]=!inc;if(v)vals[d.k]=v;else delete vals[d.k];
-    if(inc){
-      const t=d.n*v;
-      tot+=t;
-      linhas.push({k:d.k,nome:d.nome,dias:d.dias.join(', '),n:d.n,v:v,t:t});
-    }
-  });
-  LS.set('edm_vals',vals);LS.set('edm_off',off);
-
-  const f
+  if(!dados.length){$('lista').innerHTML='<div class="erro-box">Nenhum evento encontrado
