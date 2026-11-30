@@ -42,7 +42,7 @@ td input[type=number]{width:120px}
 /* Colunas de valores numéricos ajustadas para não quebrar linha */
 .col-num {
   white-space: nowrap;
-  color: #1b4f72; /* Azul escuro nos valores */
+  color: #1b4f72;
   font-weight: 500;
 }
 
@@ -58,7 +58,7 @@ td input[type=number]{width:120px}
 .chk{display:block;margin:6px 0}
 .text-center{text-align:center}
 
-/* Botão do WhatsApp animado no final (sem texto pré-definido) */
+/* Botão do WhatsApp animado no final */
 .btn-zap-final{
   background: linear-gradient(135deg, #25d366, #20ba5a);
   color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-size:16px;font-weight:bold;display:inline-block;
@@ -105,6 +105,46 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let tokenClient,gapiOk=false,gisOk=false,dados=[];
+
+// Filtro inteligente: aceita apenas eventos com cara de nome de criança
+function ehNomeDeCrianca(titulo){
+  if(!titulo) return false;
+  const txt = titulo.trim();
+  const low = txt.toLowerCase();
+
+  // 1. Ignora eventos marcados com ponto ou símbolos/números de tarefa
+  if(txt.startsWith('.')) return false;
+  if(/[0-9?:!/]/.test(txt)) return false;
+  if(!/^[\p{L}\s'-]+$/u.test(txt)) return false;
+
+  // 2. Ignora palavras de tarefas pessoais, administrativas ou eventos gerais
+  const palavrasProibidas = [
+    'pagar', 'conta', 'contas', 'aniversario', 'aniversário', 'parabéns', 'parabens', 'festa',
+    'live', 'entrar', 'fazer', 'teste', 'testar', 'edm', 'idm', 'reunião', 'reuniao',
+    'dentista', 'médico', 'medico', 'consulta', 'exame', 'banco', 'comprar', 'ligar',
+    'enviar', 'relatório', 'relatorio', 'aula', 'curso', 'planejamento', 'folga',
+    'feriado', 'treino', 'academia', 'buscar', 'levar', 'ir', 'ver', 'revisar',
+    'avaliar', 'avaliação', 'avaliacao', 'anamnese', 'devolutiva', 'supervisão', 'supervisao'
+  ];
+
+  const palavras = low.split(/\s+/).filter(Boolean);
+
+  // Nomes próprios têm de 1 a 4 palavras (ex: "Davi" ou "Maria Buzatto Anholon")
+  if(palavras.length < 1 || palavras.length > 4) return false;
+
+  // Bloqueia se qualquer palavra estiver na lista proibida
+  if(palavras.some(p => palavrasProibidas.includes(p))) return false;
+
+  // 3. Bloqueia frases com cara de ação (ex: "entrar na live", "ir ao banco", "fazer algo")
+  const primeira = palavras[0];
+  if(primeira.length > 3 && /(ar|er|ir)$/.test(primeira)) return false;
+
+  // Bloqueia preposições típicas de frases de tarefa no meio do texto
+  const conectivosTarefa = ['na', 'no', 'nas', 'nos', 'para', 'pra', 'pro', 'com', 'sobre', 'pelo', 'pela'];
+  if(palavras.some(p => conectivosTarefa.includes(p))) return false;
+
+  return true;
+}
 
 function dataLocal(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function ajustaAte(){const mes=$('mes').value;if(!mes)return;const p=mes.split('-').map(Number),h=new Date(),atual=h.getFullYear()===p[0]&&h.getMonth()+1===p[1];$('ate').value=dataLocal(atual?h:new Date(p[0],p[1],0))}
@@ -173,8 +213,7 @@ $('btnBuscar').onclick=async()=>{
         (r.result.items||[]).forEach(ev=>{
           if(ev.status==='cancelled'||!ev.summary)return;
           const txt=ev.summary.trim();
-          if(/pagar contas|conta|aniversario|aniversário|parabéns|festa/i.test(txt))return;
-          if(!/[\p{L}\p{N}]/u.test(txt))return;
+          if(!ehNomeDeCrianca(txt))return;
           
           const nome=txt,k=nome.toLowerCase();
           (mapa[k]=mapa[k]||{nome:nome,n:0,dias:[]}).n++;
@@ -186,7 +225,7 @@ $('btnBuscar').onclick=async()=>{
     }
   }catch(e){falha(e);$('lista').innerHTML='';return}
   dados=Object.keys(mapa).map(k=>({k:k,nome:mapa[k].nome,n:mapa[k].n,dias:mapa[k].dias.sort((x,y)=>x-y)})).sort((x,y)=>x.nome.localeCompare(y.nome));
-  if(!dados.length){$('lista').innerHTML='<div class="erro-box">Nenhum evento encontrado nesse mês.</div>';return}
+  if(!dados.length){$('lista').innerHTML='<div class="erro-box">Nenhuma criança encontrada nesse mês.</div>';return}
   
   const vals=LS.get('edm_vals',{}),off=LS.get('edm_off',{});
 
