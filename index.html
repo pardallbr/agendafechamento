@@ -10,7 +10,6 @@ body{font-family:Arial,sans-serif;background:#f4f7f6;color:#333;margin:0;padding
 h1{color:#2c3e50;font-size:24px}h3{margin-top:25px;color:#2c3e50}
 input,button{padding:10px;border:1px solid #ccc;border-radius:6px;font-size:16px;box-sizing:border-box}
 
-/* Botões modernos, com ícones e animações fluidas */
 button{
   background: linear-gradient(135deg, #3498db, #2980b9);
   color:#fff;border:none;cursor:pointer;font-weight:bold;margin-top:10px;padding:12px 20px;
@@ -26,27 +25,23 @@ button:disabled{background:#bdc3c7;cursor:not-allowed;transform:none;box-shadow:
 #btnAuth:not(:disabled){background: linear-gradient(135deg, #27ae60, #219653); box-shadow: 0 4px 6px rgba(39, 174, 96, 0.2);}
 #btnAuth:not(:disabled):hover{box-shadow: 0 8px 15px rgba(39, 174, 96, 0.4);}
 
-/* Tabela com colunas flexíveis e adaptação automática */
 table{width:100%;border-collapse:collapse;margin-top:10px;table-layout: auto;}
 th,td{border:1px solid #ddd;padding:12px;text-align:left;word-break: normal;}
 th{background:#2c3e50;color:#fff}
 td input[type=number]{width:120px}
 
-/* Larguras mínimas e estritas para colunas compactas */
 .col-mini {
   width: 1%;
   white-space: nowrap;
   text-align: center;
 }
 
-/* Colunas de valores numéricos ajustadas para não quebrar linha */
 .col-num {
   white-space: nowrap;
   color: #1b4f72;
   font-weight: 500;
 }
 
-/* Datas em azul escuro */
 .col-dias {
   color: #1b4f72;
   font-weight: 500;
@@ -60,7 +55,6 @@ td input[type=number]{width:120px}
 .chk{display:block;margin:6px 0}
 .text-center{text-align:center}
 
-/* Botão do WhatsApp animado no final */
 .btn-zap-final{
   background: linear-gradient(135deg, #25d366, #20ba5a);
   color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-size:16px;font-weight:bold;display:inline-block;
@@ -97,8 +91,6 @@ td input[type=number]{width:120px}
 </div>
 </div>
 
-<script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
-<script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded()"></script>
 <script>
 const CLIENT_ID='846101014697-0nrq60gv7sgelmgtslncq3a0cds0osff.apps.googleusercontent.com';
 const API_KEY='AIzaSyArLsqmBTkGynvYwAbb5diFFt7eSXDvGSs';
@@ -112,15 +104,10 @@ let tokenClient,gapiOk=false,gisOk=false,dados=[];
 function ehNomeDeCrianca(titulo){
   if(!titulo) return false;
   const txt = titulo.trim();
-
-  // Precisa ter pelo menos uma letra ou número
-  if(!/[\p{L}\p{N}]/u.test(txt)) return false;
-
-  // Ignora eventos que começam com ponto (.)
+  if(!/[a-zA-ZÀ-ÿ0-9]/.test(txt)) return false;
   if(txt.startsWith('.')) return false;
 
-  // Bloqueia apenas expressões específicas de tarefas pessoais e administrativas
-  const tarefasPessoais = /\b(pagar contas?|anivers[aá]rio|parab[eé]ns|festa|entrar na live|fazer teste|teste do (idm|edm)|reuni[aã]o|dentista|m[eé]dico|consulta|exame|ir ao banco|pagar boleto|folga|feriado|planejamento)\b/i;
+  const tarefasPessoais = /(pagar contas?|anivers[aá]rio|parab[eé]ns|festa|entrar na live|fazer teste|teste do (idm|edm)|reuni[aã]o|dentista|m[eé]dico|consulta|exame|ir ao banco|pagar boleto|folga|feriado|planejamento)/i;
   if(tarefasPessoais.test(txt)) return false;
 
   return true;
@@ -134,16 +121,7 @@ function falha(e){
   if(st===401||st===403){LS.set('edm_token',null);erro('Sua conexão com o Google expirou. Recarregue a página e clique em "Reconectar".')}
   else erro('Erro: '+((e&&e.result&&e.result.error&&e.result.error.message)||(e&&e.message)||'desconhecido'));
 }
-function gapiLoaded(){gapi.load('client',async()=>{
-  try{await gapi.client.init({apiKey:API_KEY,discoveryDocs:['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest']});gapiOk=true;pronto()}
-  catch(e){erro('Erro ao iniciar a API do Google. Confira a API Key e se a Google Calendar API está ativada.')}
-})}
-function gisLoaded(){
-  try{tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:onToken,
-    error_callback:e=>erro('Erro no login ('+(e.type||'desconhecido')+'). Confira a origem autorizada no Google Cloud.')});
-    gisOk=true;pronto()}
-  catch(e){erro('Erro ao iniciar o login do Google. Confira o CLIENT_ID.')}
-}
+
 function pronto(){
   if(!(gapiOk&&gisOk))return;
   const t=LS.get('edm_token',null);
@@ -153,12 +131,44 @@ function pronto(){
   b.textContent=ja?'Reconectar ao Google Agenda':'Conectar ao Google Agenda';
   b.onclick=()=>tokenClient.requestAccessToken({prompt:ja?'':'consent'});
 }
+
 function onToken(r){
   if(r.error){erro('Erro na autenticação: '+r.error);return}
   gapi.client.setToken({access_token:r.access_token});
   LS.set('edm_token',{token:r.access_token,exp:Date.now()+(r.expires_in-120)*1000});
   LS.set('edm_ja',true);conectado();
 }
+
+// Carregamento seguro sem travar por ordem de scripts
+let tentativas=0;
+const timerGoogle=setInterval(()=>{
+  tentativas++;
+  if(!gapiOk && window.gapi && window.gapi.load){
+    gapiOk='loading';
+    gapi.load('client',async()=>{
+      try{
+        await gapi.client.init({apiKey:API_KEY,discoveryDocs:['https://www.googleapis.com/discovery/v1/apis/calendar/v3/rest']});
+        gapiOk=true;pronto();
+      }catch(e){erro('Erro ao iniciar a API do Google. Verifique a conexão.')}
+    });
+  }
+  if(!gisOk && window.google && window.google.accounts && window.google.accounts.oauth2){
+    try{
+      tokenClient=google.accounts.oauth2.initTokenClient({
+        client_id:CLIENT_ID,scope:SCOPES,callback:onToken,
+        error_callback:e=>erro('Erro no login ('+(e.type||'desconhecido')+').')
+      });
+      gisOk=true;pronto();
+    }catch(e){erro('Erro ao iniciar o login do Google.')}
+  }
+  if(gapiOk===true && gisOk===true){
+    clearInterval(timerGoogle);
+  }else if(tentativas>80){
+    clearInterval(timerGoogle);
+    erro('Não foi possível carregar os scripts do Google (verifique se o Pi-hole ou bloqueador de anúncios não bloqueou <b>apis.google.com</b> ou <b>accounts.google.com</b>).');
+  }
+},100);
+
 async function conectado(){
   $('btnAuth').textContent='Conectado ✓';$('btnAuth').disabled=true;$('msg').innerHTML='';$('app').style.display='block';
   $('mes').value=dataLocal(new Date()).slice(0,7);$('mes').onchange=ajustaAte;ajustaAte();
@@ -186,122 +196,4 @@ $('btnBuscar').onclick=async()=>{
       let pt;
       do{
         const p={calendarId:id,timeMin:ini,timeMax:fim,singleEvents:true,orderBy:'startTime',maxResults:2500};
-        if(pt)p.pageToken=pt;
-        const r=await gapi.client.calendar.events.list(p);
-        (r.result.items||[]).forEach(ev=>{
-          if(ev.status==='cancelled'||!ev.summary)return;
-          const txt=ev.summary.trim();
-          if(!ehNomeDeCrianca(txt)){
-            ignorados[txt]=(ignorados[txt]||0)+1;
-            return;
-          }
-          
-          const nome=txt,k=nome.toLowerCase();
-          (mapa[k]=mapa[k]||{nome:nome,n:0,dias:[]}).n++;
-          const diaStr=new Date(ev.start.dateTime||ev.start.date).getDate().toString().padStart(2,'0');
-          if(!mapa[k].dias.includes(diaStr)) mapa[k].dias.push(diaStr);
-        });
-        pt=r.result.nextPageToken;
-      }while(pt);
-    }
-  }catch(e){falha(e);$('lista').innerHTML='';return}
-  dados=Object.keys(mapa).map(k=>({k:k,nome:mapa[k].nome,n:mapa[k].n,dias:mapa[k].dias.sort((x,y)=>x-y)})).sort((x,y)=>x.nome.localeCompare(y.nome));
-  if(!dados.length){$('lista').innerHTML='<div class="erro-box">Nenhuma criança encontrada nesse mês.</div>';return}
-  
-  const vals=LS.get('edm_vals',{}),off=LS.get('edm_off',{});
-
-  let htmlTable='<h3>2. Desmarque o que não é criança e coloque o valor da sessão</h3>'+
-    '<table><thead><tr><th class="col-mini">Incluir</th><th>Nome no evento</th><th class="col-mini">Sessões</th><th>Valor (R$)</th></tr></thead><tbody>';
-  
-  dados.forEach((d,i)=>{
-    const incChecked=off[d.k]?'':'checked';
-    const valStr=vals[d.k]!==undefined?vals[d.k]:'';
-    htmlTable+='<tr>'+
-      '<td class="col-mini text-center"><input type="checkbox" class="inc" data-i="'+i+'" '+incChecked+'></td>'+
-      '<td>'+esc(d.nome)+'</td>'+
-      '<td class="col-mini text-center">'+d.n+'</td>'+
-      '<td><input type="number" step="0.01" min="0" class="val" data-i="'+i+'" value="'+valStr+'"></td>'+
-    '</tr>';
-  });
-
-  htmlTable+='</tbody></table><button id="btnCalc">📊 Calcular total do mês</button>';
-
-  const listaIgn=Object.keys(ignorados).sort((x,y)=>x.localeCompare(y));
-  if(listaIgn.length){
-    htmlTable+='<div class="ignorados-box"><strong>Eventos ignorados automaticamente ('+listaIgn.length+'):</strong> '+
-      listaIgn.map(t=>esc(t)+' ('+ignorados[t]+'x)').join(' &bull; ')+
-    '</div>';
-  }
-
-  $('lista').innerHTML=htmlTable;
-  $('btnCalc').onclick=calcular;
-};
-
-function calcular(){
-  const mes=$('mes').value;
-  const vals=LS.get('edm_vals',{}),off=LS.get('edm_off',{}),linhas=[];let tot=0;
-  const cobrados=LS.get('edm_cobrados_'+mes,{});
-
-  dados.forEach((d,i)=>{
-    const inc=document.querySelector('.inc[data-i="'+i+'"]').checked;
-    const v=parseFloat(document.querySelector('.val[data-i="'+i+'"]').value)||0;
-    off[d.k]=!inc;if(v)vals[d.k]=v;else delete vals[d.k];
-    if(inc){
-      const t=d.n*v;
-      tot+=t;
-      linhas.push({k:d.k,nome:d.nome,dias:d.dias.join(', '),n:d.n,v:v,t:t});
-    }
-  });
-  LS.set('edm_vals',vals);LS.set('edm_off',off);
-
-  const f = n => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const c = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const qtdAlunos = linhas.length;
-  const labelAlunos = qtdAlunos === 1 ? '1 aluno' : qtdAlunos + ' alunos';
-  
-  let htmlRes='<h3>Relatório de Sessões (até '+($('ate').value||'').split('-').reverse().join('/')+')</h3>'+
-    '<div style="margin-bottom:15px;">'+
-      '<button id="btnCsv" style="background: linear-gradient(135deg, #27ae60, #219653); margin-right:10px;">📥 Baixar Planilha (Excel)</button>'+
-      '<button id="btnPrint" style="background: linear-gradient(135deg, #8e44ad, #732d91);">🖨️ Imprimir / PDF</button>'+
-    '</div>'+
-    '<table><thead><tr><th class="col-mini">Cobrado</th><th>Criança</th><th>Dias</th><th class="col-mini">Sess.</th><th class="col-num">Valor da sessão</th><th class="col-num">Total</th></tr></thead><tbody>';
-
-  linhas.forEach(l=>{
-    const cobChecked=cobrados[l.k]?'checked':'';
-    htmlRes+='<tr>'+
-      '<td class="col-mini text-center"><input type="checkbox" class="cob-res" data-k="'+l.k+'" '+cobChecked+'></td>'+
-      '<td>'+esc(l.nome)+'</td>'+
-      '<td class="col-dias">'+esc(l.dias)+'</td>'+
-      '<td class="col-mini text-center">'+l.n+'</td>'+
-      '<td class="col-num">'+f(l.v)+'</td>'+
-      '<td class="col-num">'+f(l.t)+'</td>'+
-    '</tr>';
-  });
-
-  htmlRes+='</tbody></table>'+
-    '<div class="total-box">'+
-      '<div class="total-alunos">Quantidade de alunos: '+labelAlunos+'</div>'+
-      '<div>Valor Total do Mês: '+f(tot)+'</div>'+
-    '</div>'+
-    '<div style="text-align:right; margin-top:20px;">'+
-      '<a href="https://wa.me/" target="_blank" class="btn-zap-final">💬 Abrir WhatsApp</a>'+
-    '</div>';
-
-  $('resultado').innerHTML=htmlRes;
-
-  document.querySelectorAll('.cob-res').forEach(chk=>{
-    chk.addEventListener('change', function(){
-      const k=this.getAttribute('data-k');
-      const cobMap=LS.get('edm_cobrados_'+mes,{});
-      if(this.checked){
-        cobMap[k]=true;
-      }else{
-        delete cobMap[k];
-      }
-      LS.set('edm_cobrados_'+mes,cobMap);
-    });
-  });
-
-  $('btnCsv').onclick=()=>{
-    const rows=['Cobrado;Criança;Dias;Sessões;Valor da sessão;Total'].concat(linhas.map(l=>{
-      const cob=
+        if(pt
