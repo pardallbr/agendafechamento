@@ -259,6 +259,10 @@
     background: #f0fdf4;
   }
 
+  tbody tr.linha-paga {
+    background: #d1fae5;
+  }
+
   #resultado tbody tr.linha-copiavel {
     cursor: pointer;
   }
@@ -831,16 +835,18 @@ async function copiarTexto(texto) {
 
 async function exportarExcel(mes, dataAteBr, linhas, tot) {
   const cobAtual = LS.get('edm_cobrados_' + mes, {});
+  const pagoAtual = LS.get('edm_pagos_' + mes, {});
 
   // Se o ExcelJS não carregou (ex: sem internet momentânea), usa fallback CSV limpo
   if (!window.ExcelJS) {
     const c = n => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const rows = ['Cobrado;Criança;Dias;Sessões;Valor da sessão;Total']
+    const rows = ['Cobrado;Pago;Criança;Dias;Sessões;Valor da sessão;Total']
       .concat(linhas.map(l => {
         const cob = cobAtual[l.k] ? 'SIM' : 'NÃO';
-        return '"' + cob + '";"' + l.nome.replace(/"/g, '""') + '";"' + l.dias + '";' + l.n + ';' + c(l.v) + ';' + c(l.t);
+        const pago = pagoAtual[l.k] ? 'SIM' : 'NÃO';
+        return '"' + cob + '";"' + pago + '";"' + l.nome.replace(/"/g, '""') + '";"' + l.dias + '";' + l.n + ';' + c(l.v) + ';' + c(l.t);
       }))
-      .concat([';TOTAL;;;;' + c(tot)]);
+      .concat([';;TOTAL;;;;' + c(tot)]);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
     a.download = 'relatorio-' + mes + '.csv';
@@ -858,14 +864,14 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
   });
 
   // Título e subtítulo
-  ws.mergeCells('A1:F1');
+  ws.mergeCells('A1:G1');
   const titleCell = ws.getCell('A1');
   titleCell.value = 'Relatório Mensal de Aulas — Espaço EDM';
   titleCell.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FF0F172A' } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'left' };
   ws.getRow(1).height = 26;
 
-  ws.mergeCells('A2:F2');
+  ws.mergeCells('A2:G2');
   const subCell = ws.getCell('A2');
   subCell.value = 'Período: até ' + dataAteBr + '  |  Gerado em ' + new Date().toLocaleDateString('pt-BR');
   subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF475569' } };
@@ -874,7 +880,7 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
   ws.getRow(3).height = 8;
 
   // Cabeçalho da tabela (linha 4)
-  const headers = ['Cobrado', 'Criança', 'Dias', 'Sessões', 'Valor da Sessão', 'Total'];
+  const headers = ['Cobrado', 'Pago', 'Criança', 'Dias', 'Sessões', 'Valor da Sessão', 'Total'];
   const headerRow = ws.getRow(4);
   headerRow.values = headers;
   headerRow.height = 24;
@@ -883,7 +889,7 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
     cell.alignment = {
       vertical: 'middle',
-      horizontal: (colNumber === 1 || colNumber === 4) ? 'center' : (colNumber >= 5 ? 'right' : 'left')
+      horizontal: (colNumber === 1 || colNumber === 2 || colNumber === 5) ? 'center' : (colNumber >= 6 ? 'right' : 'left')
     };
     cell.border = {
       top: { style: 'thin', color: { argb: 'FF1E3A8A' } },
@@ -906,14 +912,16 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
   linhas.forEach((l, idx) => {
     const rowIdx = 5 + idx;
     const isCob = !!cobAtual[l.k];
+    const isPago = !!pagoAtual[l.k];
     const row = ws.getRow(rowIdx);
     row.values = [
       isCob ? 'SIM' : 'NÃO',
+      isPago ? 'SIM' : 'NÃO',
       l.nome,
       l.dias,
       l.n,
       l.v,
-      { formula: 'D' + rowIdx + '*E' + rowIdx, result: l.t }
+      { formula: 'E' + rowIdx + '*F' + rowIdx, result: l.t }
     ];
     row.height = 20;
 
@@ -921,7 +929,7 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
     if (l.dias.length > maxDias) maxDias = l.dias.length;
 
     const zebra = idx % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
-    const rowBg = isCob ? 'FFECFDF5' : zebra;
+    const rowBg = isPago ? 'FFD1FAE5' : (isCob ? 'FFECFDF5' : zebra);
 
     row.eachCell((cell, colNumber) => {
       cell.font = { name: 'Calibri', size: 11, color: { argb: 'FF0F172A' } };
@@ -935,17 +943,23 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
           color: { argb: isCob ? 'FF065F46' : 'FF64748B' }
         };
       } else if (colNumber === 2) {
-        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
-        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        cell.font = {
+          name: 'Calibri', size: 10, bold: true,
+          color: { argb: isPago ? 'FF065F46' : 'FF64748B' }
+        };
       } else if (colNumber === 3) {
         cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
       } else if (colNumber === 4) {
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      } else if (colNumber === 5) {
         cell.alignment = { vertical: 'middle', horizontal: 'center' };
         cell.numFmt = '0';
       } else {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = '"R$ "#,##0.00';
-        if (colNumber === 6) {
+        if (colNumber === 7) {
           cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF1E3A8A' } };
         }
       }
@@ -955,7 +969,7 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
   // Linha de Total Geral
   const lastDataRow = 4 + linhas.length;
   const totalRowIdx = lastDataRow + 1;
-  ws.mergeCells('A' + totalRowIdx + ':E' + totalRowIdx);
+  ws.mergeCells('A' + totalRowIdx + ':F' + totalRowIdx);
   const totalRow = ws.getRow(totalRowIdx);
   totalRow.height = 24;
 
@@ -964,13 +978,13 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
   lblTotal.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0F172A' } };
   lblTotal.alignment = { vertical: 'middle', horizontal: 'right' };
 
-  const valTotal = ws.getCell('F' + totalRowIdx);
-  valTotal.value = { formula: 'SUM(F5:F' + lastDataRow + ')', result: tot };
+  const valTotal = ws.getCell('G' + totalRowIdx);
+  valTotal.value = { formula: 'SUM(G5:G' + lastDataRow + ')', result: tot };
   valTotal.numFmt = '"R$ "#,##0.00';
   valTotal.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF065F46' } };
   valTotal.alignment = { vertical: 'middle', horizontal: 'right' };
 
-  for (let c = 1; c <= 6; c++) {
+  for (let c = 1; c <= 7; c++) {
     const cell = totalRow.getCell(c);
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     cell.border = {
@@ -983,6 +997,7 @@ async function exportarExcel(mes, dataAteBr, linhas, tot) {
 
   // Larguras automáticas bem dimensionadas
   ws.columns = [
+    { width: 11 },
     { width: 11 },
     { width: Math.min(46, Math.max(24, maxNome + 4)) },
     { width: Math.min(38, Math.max(18, maxDias + 4)) },
@@ -1004,6 +1019,7 @@ function calcular() {
   const vals = LS.get('edm_vals', {}), off = LS.get('edm_off', {}), linhas = [];
   let tot = 0;
   const cobrados = LS.get('edm_cobrados_' + mes, {});
+  const pagos = LS.get('edm_pagos_' + mes, {});
 
   dados.forEach((d, i) => {
     const inc = document.querySelector('.inc[data-i="' + i + '"]').checked;
@@ -1035,13 +1051,15 @@ function calcular() {
       '</div>' +
     '</div>' +
     '<div class="table-wrap"><table><thead><tr>' +
-      '<th class="col-mini">Cobrado</th><th>Criança</th><th>Dias</th><th class="col-mini">Sess.</th><th class="col-num">Valor da sessão</th><th class="col-num">Total</th>' +
+      '<th class="col-mini">Cobrado</th><th class="col-mini">Pago</th><th>Criança</th><th>Dias</th><th class="col-mini">Sess.</th><th class="col-num">Valor da sessão</th><th class="col-num">Total</th>' +
     '</tr></thead><tbody>';
 
   linhas.forEach((l, idx) => {
     const isCob = !!cobrados[l.k];
-    htmlRes += '<tr class="linha-copiavel ' + (isCob ? 'linha-cobrada' : '') + '" data-idx="' + idx + '" title="Clique para copiar a mensagem do WhatsApp">' +
+    const isPago = !!pagos[l.k];
+    htmlRes += '<tr class="linha-copiavel ' + (isCob ? 'linha-cobrada ' : '') + (isPago ? 'linha-paga' : '') + '" data-idx="' + idx + '" title="Clique para copiar a mensagem do WhatsApp">' +
       '<td class="col-mini text-center"><input type="checkbox" class="cob-res" data-k="' + esc(l.k) + '" ' + (isCob ? 'checked' : '') + '></td>' +
+      '<td class="col-mini text-center"><input type="checkbox" class="pago-res" data-k="' + esc(l.k) + '" ' + (isPago ? 'checked' : '') + '></td>' +
       '<td class="col-nome">' + esc(l.nome) + '</td>' +
       '<td class="col-dias">' + esc(l.dias) + '</td>' +
       '<td class="col-mini text-center">' + l.n + '</td>' +
@@ -1074,6 +1092,23 @@ function calcular() {
         if (row) row.classList.remove('linha-cobrada');
       }
       LS.set('edm_cobrados_' + mes, cobMap);
+    });
+  });
+
+  document.querySelectorAll('.pago-res').forEach(chk => {
+    chk.addEventListener('click', e => e.stopPropagation());
+    chk.addEventListener('change', function () {
+      const k = this.getAttribute('data-k');
+      const pagoMap = LS.get('edm_pagos_' + mes, {});
+      const row = this.closest('tr');
+      if (this.checked) {
+        pagoMap[k] = true;
+        if (row) row.classList.add('linha-paga');
+      } else {
+        delete pagoMap[k];
+        if (row) row.classList.remove('linha-paga');
+      }
+      LS.set('edm_pagos_' + mes, pagoMap);
     });
   });
 
