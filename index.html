@@ -122,6 +122,41 @@
     vertical-align: middle;
   }
 
+  input[type="checkbox"].pago-res {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid #94a3b8;
+    border-radius: 5px;
+    background: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    vertical-align: middle;
+    transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    padding: 0;
+    margin: 0;
+  }
+
+  input[type="checkbox"].pago-res:hover {
+    border-color: #eab308;
+    transform: scale(1.08);
+  }
+
+  input[type="checkbox"].pago-res:checked {
+    background: #fef08a;
+    border-color: #eab308;
+    transform: scale(1.08);
+  }
+
+  input[type="checkbox"].pago-res:checked::after {
+    content: '💰';
+    font-size: 15px;
+    line-height: 1;
+  }
+
   button {
     background: var(--primary);
     color: #fff;
@@ -516,6 +551,15 @@
     input[type="checkbox"] {
       width: 14px;
       height: 14px;
+    }
+
+    input[type="checkbox"].pago-res {
+      width: 16px;
+      height: 16px;
+    }
+
+    input[type="checkbox"].pago-res:checked::after {
+      font-size: 12px;
     }
 
     .total-box {
